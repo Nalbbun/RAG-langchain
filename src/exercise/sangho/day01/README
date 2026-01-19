@@ -1,3 +1,8 @@
 
 weable-kosa/kosa-rag-2026-1st
 git clone git@github.com:weable-kosa/kosa-rag-2026-1st.git
+
+CoT(Chain of Thought) 
+Zero-shot CoT, Few-shot CoT, Self-consistency CoT 등 다양핚 변형 기법
+
+숫자에 많이 약하다 신뢰 안하는게 좋다
