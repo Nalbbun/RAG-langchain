@@ -13,3 +13,4 @@ ensure_ascii=False
 
 
 % Gradio User 인터페이스 ( Frontend code )
+쳇봇을 이용한 대화형 인터페이스 + 히스토리 관리(멀티) + tiktoken 이용한 토큰 압축하여 관리리
