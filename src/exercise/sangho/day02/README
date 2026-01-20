@@ -5,3 +5,11 @@ pip install yfinance
 - 2. 맵 검색 REST API  활용
 https://developers.kakao.com/
 앱 생성 REST API 이용 
+
+%
+json 변환시 한글이 꺠지지않음
+ensure_ascii=False  
+
+
+
+% Gradio User 인터페이스 ( Frontend code )
