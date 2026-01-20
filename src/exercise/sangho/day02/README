@@ -1,1 +1,7 @@
  
+- 1. 해외 주식은 
+pip install yfinance
+
+- 2. 맵 검색 REST API  활용
+https://developers.kakao.com/
+앱 생성 REST API 이용 
