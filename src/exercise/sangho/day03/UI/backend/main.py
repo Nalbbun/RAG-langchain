@@ -46,6 +46,7 @@ os.makedirs(TEMP_UPLOAD_DIR, exist_ok=True)
 
 embedding_model = OpenAIEmbeddings(model="text-embedding-3-small")
 global_vectorstore = None
+today_str = datetime.now().strftime("%Y%m%d")  
   
 # =================================================
 # 2. 메모리 매니저 
@@ -151,16 +152,19 @@ def search_kakao_places(query: str, category_group_code: str = ""):
 
 # [Tool 2] 주식 분석 (신규 추가 - 요청하신 로직 이식)
 def get_stock_analysis(ticker: str, start_date: str, end_date: str):
-    #   날짜가 없으면 오늘을 기준으로 자동 설정
+    # 1. 종료일 기본값 (오늘)
     if not end_date:
         end_date = datetime.now().strftime("%Y%m%d")
     
-    if not start_date:
-        # 시작일이 없으면 종료일 기준 30일 전으로 설정
+    # 2. 시작일 처리 (여기가 핵심!)
+    # 사용자가 시작일을 안 넣었거나, 시작일과 종료일이 같으면(하루만 조회 시)
+    # 강제로 '7일 전' 데이터를 가져와서 흐름을 계산할 수 있게 만듭니다.
+    if not start_date or start_date == end_date:
         end_dt = datetime.strptime(end_date, "%Y%m%d")
-        start_date = (end_dt - timedelta(days=30)).strftime("%Y%m%d")
+        start_date = (end_dt - timedelta(days=1)).strftime("%Y%m%d")
+        print(f"[System] 단일 날짜 요청 감지 -> 기간 자동 확장: {start_date} ~ {end_date}")
 
-    print(f"\n[Backend] 주식 데이터 분석: {ticker} ({start_date}~{end_date})")
+    print(f"\n[Backend] 주식 데이터 분석: {ticker} ({start_date}~{end_date})") 
     
     try:
         # pykrx를 이용한 데이터 조회
@@ -300,8 +304,8 @@ stock_tools = [
                 "type": "object",
                 "properties": {
                     "ticker": {"type": "string", "description": "종목 코드 6자리 (예: 005930). 사용자가 종목명만 말하면 AI가 코드를 추론해서 넣어야 함."},
-                    "start_date": {"type": "string", "description": "YYYYMMDD 형식 시작일 (생략 시 1달 전)"},
-                    "end_date": {"type": "string", "description": "YYYYMMDD 형식 종료일 (생략 시 오늘)"}
+                    "start_date": {"type": "string", "description": "YYYYMMDD 형식 시작일. 오늘 날짜는 '{today_str}'입니다. 사용자가 날짜를 말하지 않으면 이 값을 넣으세요. "},
+                    "end_date": {"type": "string", "description": "YYYYMMDD 형식 종료일. 오늘 날짜는 '{today_str}'입니다. 사용자가 날짜를 말하지 않으면 이 값을 넣으세요."}
                 },
                 "required": ["ticker"]
             }

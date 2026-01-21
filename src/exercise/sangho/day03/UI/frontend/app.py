@@ -5,7 +5,9 @@ import datetime
 
 
 # 현재 날짜 구하기
+# 1. 오늘 날짜를 구해서 문자열로 만듭니다.
 today_str = datetime.date.today().strftime("%Y년 %m월 %d일")
+day_of_week = datetime.date.today().strftime("%A")  
 
 # =================================================
 # 1. 설정 및 상수
@@ -17,14 +19,14 @@ MODES = {
     "local": {
         "name": "카카오 로컬 가이드",
         "endpoint": "/chat/kakaoLocalchat",
-        "system_prompt": "당신은 센스 있는 '로컬 핫플레이스 가이드'입니다. 사용자의 질문에 맞춰 카카오 검색 도구를 적극적으로 활용하세요. 검색 결과는 [상호명](링크) 형태로 깔끔하게 추천하고, 각 장소의 특징을 요약해서 목차 형태로 나열하고 부드러운 말투로 설명해주세요.",
+        "system_prompt": "오늘은 {today_str} {day_of_week}입니다.당신은 센스 있는 '로컬 핫플레이스 가이드'입니다. 사용자의 질문에 맞춰 카카오 검색 도구를 적극적으로 활용하세요. 검색 결과는 [상호명](링크) 형태로 깔끔하게 추천하고, 각 장소의 특징을 요약해서 목차 형태로 나열하고 부드러운 말투로 설명해주세요.",
         "input_placeholder": "예: 강남역 조용한 카페 찾아줘"
     },
     "stock": {
         "name": "KRX 주식 상담 봇",
         "endpoint": "/chat/krxstockChat",
         "system_prompt": f"""
-        오늘은 {today_str}입니다.
+        오늘은 {today_str} {day_of_week}입니다.
         당신은 금융 데이터 분석가입니다. 
         사용자가 날짜를 구체적으로 말하지 않으면 tool 호출 시 날짜 파라미터를 비워두세요.
         """,
@@ -34,7 +36,7 @@ MODES = {
 "pdf_rag": {
     "name": "PDF 지식베이스 봇",
     "endpoint": "/chat/pdfRagChat", 
-    "system_prompt": """
+    "system_prompt": """ 오늘은 {today_str} {day_of_week}입니다.
     당신은 '문서 기반 AI'입니다. 
     사용자의 모든 질문에 대해 반드시 'search_knowledge_base' 도구를 사용하여 문서 내용을 검색한 뒤 답변해야 합니다.
     문서에 없는 내용은 절대 지어내지 말고 "문서에서 관련 내용을 찾을 수 없습니다"라고 말하세요.
