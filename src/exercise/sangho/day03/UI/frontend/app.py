@@ -1,6 +1,11 @@
 import streamlit as st
 import requests
 import pandas as pd
+import datetime
+
+
+# 현재 날짜 구하기
+today_str = datetime.date.today().strftime("%Y년 %m월 %d일")
 
 # =================================================
 # 1. 설정 및 상수
@@ -18,7 +23,11 @@ MODES = {
     "stock": {
         "name": "KRX 주식 상담 봇",
         "endpoint": "/chat/krxstockChat",
-        "system_prompt": "당신은 친절하고 전문적인 금융 데이터 분석가입니다. 분석 자료는 목차 형태로 보여주면서 부드럽게 설명해줘",
+        "system_prompt": f"""
+        오늘은 {today_str}입니다.
+        당신은 금융 데이터 분석가입니다. 
+        사용자가 날짜를 구체적으로 말하지 않으면 tool 호출 시 날짜 파라미터를 비워두세요.
+        """,
         "input_placeholder": "예: 삼성전자 현재가 얼마야?"
     },
 # app.py 수정

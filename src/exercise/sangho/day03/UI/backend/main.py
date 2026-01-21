@@ -20,6 +20,8 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
+# 1. 상단에 datetime 임포트 추가
+from datetime import datetime, timedelta
 
 # =================================================
 # 1. 환경 설정 
@@ -149,7 +151,17 @@ def search_kakao_places(query: str, category_group_code: str = ""):
 
 # [Tool 2] 주식 분석 (신규 추가 - 요청하신 로직 이식)
 def get_stock_analysis(ticker: str, start_date: str, end_date: str):
+    #   날짜가 없으면 오늘을 기준으로 자동 설정
+    if not end_date:
+        end_date = datetime.now().strftime("%Y%m%d")
+    
+    if not start_date:
+        # 시작일이 없으면 종료일 기준 30일 전으로 설정
+        end_dt = datetime.strptime(end_date, "%Y%m%d")
+        start_date = (end_dt - timedelta(days=30)).strftime("%Y%m%d")
+
     print(f"\n[Backend] 주식 데이터 분석: {ticker} ({start_date}~{end_date})")
+    
     try:
         # pykrx를 이용한 데이터 조회
         df = stock.get_market_ohlcv_by_date(
@@ -288,10 +300,10 @@ stock_tools = [
                 "type": "object",
                 "properties": {
                     "ticker": {"type": "string", "description": "종목 코드 6자리 (예: 005930). 사용자가 종목명만 말하면 AI가 코드를 추론해서 넣어야 함."},
-                    "start_date": {"type": "string", "description": "YYYYMMDD 형식의 시작일"},
-                    "end_date": {"type": "string", "description": "YYYYMMDD 형식의 종료일"}
+                    "start_date": {"type": "string", "description": "YYYYMMDD 형식 시작일 (생략 시 1달 전)"},
+                    "end_date": {"type": "string", "description": "YYYYMMDD 형식 종료일 (생략 시 오늘)"}
                 },
-                "required": ["ticker", "start_date", "end_date"]
+                "required": ["ticker"]
             }
         }
     }
