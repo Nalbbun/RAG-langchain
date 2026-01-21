@@ -13,9 +13,10 @@ streamlit run frontend/app.py
 * RAG
 embeding machine 은 indexing = retrieval ..
 
-* agent 
-
-langchain 1.0 소스 설명
-- tool 정의시 반드시 설명을 적어서 LLM 이 판단 할수 있게 정의 해주는 걸 권장함 
-- reaction -> 물어보고 다음 질문 반복하면서 답변을 찾아 감 
-- 마지막 답변이 최종 답변 임
+* langchain 1.0 소스 설명
+ - tool 정의시 반드시 설명을 적어서 LLM 이 판단 할수 있게 정의 해주는 걸 권장함 
+ - reaction -> 물어보고 다음 질문 반복하면서 답변을 찾아 감 
+ - 마지막 답변이 최종 답변 임
+ 
+* LCEL 
+ -  
