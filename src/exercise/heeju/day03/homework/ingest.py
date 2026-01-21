@@ -51,8 +51,13 @@ class RAG:
             {"context": retriever, "question": RunnablePassthrough()} # RunnablePassthrough는 값을 입력받아 그대로 전달하는 객체
         )
         chain = setup_and_retrieval | prompt | model | output_parser
-
-        ans = chain.stream(history[-1]['content'][0]['text'])
+        
+        question = history[-1]['content']
+        if isinstance(question, list):
+            question = question[0]['text']
+        else:
+            question = question
+        ans = chain.stream(question)
         for chunk in ans:
             if chunk:
                 yield chunk

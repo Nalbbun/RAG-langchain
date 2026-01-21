@@ -1,11 +1,10 @@
 import streamlit as st
 from ingest import RAG
-# 화면 구성
 
 def main():
     rag = RAG()
-    st.title("PDF 챗봇")
-    st.chat_input(placeholder="입력", key="chat_input")
+    st.title("PDF chatbot")
+    st.chat_input(placeholder="대화를 입력해주세요", key="chat_input")
 
     # 대화 내역 저장
     if "messages" not in st.session_state:
@@ -27,13 +26,11 @@ def main():
             message_placeholder = st.empty()
             full_response = ""        
             for chunk in gen:
-                if chunk.choices[0].delta.content is not None:
-                    full_response += chunk.choices[0].delta.content
+                if chunk is not None:
+                    full_response += chunk
                     message_placeholder.markdown(full_response + "▌")
             message_placeholder.markdown(full_response)
             st.session_state.messages.append({"role": "assistant", "content":full_response})
-    
-
 
 if __name__ == "__main__":
     main()
