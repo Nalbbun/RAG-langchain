@@ -9,6 +9,9 @@ with gr.Blocks() as demo:
     with gr.Row(equal_height=True):
         msg = gr.Textbox(label="입력", scale=4)
         btn = gr.Button('Send', scale=1)
+    
+    # 
+    upload_btn = gr.UploadButton("Upload PDF", file_types=[".pdf"])
 
     def user(history, user_message):
         history = history + [{'role': 'user', 'content': user_message}]
