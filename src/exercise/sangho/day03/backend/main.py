@@ -1,11 +1,14 @@
-# backend/main.py (수정본)
+# backend/main.py (통합 수정본)
 
 import os
 import json
 import openai
 import tiktoken
 import requests
-from typing import List, Dict, Any
+import pandas as pd
+from pykrx import stock 
+import yfinance as yf
+from typing import List, Dict, Any, Optional
 from fastapi import FastAPI
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -28,7 +31,7 @@ class ChatRequest(BaseModel):
     messages: List[Dict[str, Any]]
 
 # =================================================
-# 2. 메모리 매니저 (요약 로직 복원됨)
+# 2. 메모리 매니저 
 # =================================================
 class ChatMemoryManager:
     def __init__(self, model="gpt-4o", max_tokens=3000):
@@ -40,11 +43,9 @@ class ChatMemoryManager:
             self.encoder = tiktoken.get_encoding("cl100k_base")
 
     def count_tokens(self, messages):
-        """메시지 리스트의 총 토큰 수 계산"""
         num_tokens = 0
-        tokens_per_message = 3
         for message in messages:
-            num_tokens += tokens_per_message
+            num_tokens += 3
             for key, value in message.items():
                 if isinstance(value, str):
                     num_tokens += len(self.encoder.encode(value))
@@ -52,13 +53,12 @@ class ChatMemoryManager:
         return num_tokens
 
     def _summarize_old_conversations(self, text_chunk):
-        """(내부 함수) 오래된 대화 내용을 LLM을 통해 요약"""
         print(f"[Backend Memory] 토큰 초과({len(text_chunk)} chars)! 과거 대화 요약 실행 중...")
         try:
             response = openai.chat.completions.create(
-                model="gpt-4o-mini", # 요약은 가볍고 빠른 모델 사용
+                model="gpt-4o-mini",
                 messages=[
-                    {"role": "system", "content": "너는 대화 요약 전문가야. 사용자가 찾았던 장소나 선호도(음식 종류, 지역 등)의 맥락을 잃지 않도록 3문장 이내로 핵심만 요약해."},
+                    {"role": "system", "content": "너는 대화 요약 전문가야. 사용자가 찾았던 장소나 주식 종목, 분석 결과의 맥락을 잃지 않도록 3문장 이내로 핵심만 요약해."},
                     {"role": "user", "content": f"다음 대화를 요약해줘:\n{text_chunk}"}
                 ],
                 temperature=0.3
@@ -66,42 +66,32 @@ class ChatMemoryManager:
             return response.choices[0].message.content
         except Exception as e:
             print(f"[Memory Error] 요약 실패: {e}")
-            return text_chunk # 실패 시 원본 반환
+            return text_chunk
 
     def optimize_history(self, messages):
-        """토큰 제한 확인 및 압축 실행"""
         current_tokens = self.count_tokens(messages)
         print(f"[Token Check] 현재: {current_tokens} / 제한: {self.max_tokens}")
 
-        # 1. 여유가 있으면 그대로 반환
         if current_tokens <= self.max_tokens:
             return messages
 
-        # 2. 압축 로직 시작
-        # System 메시지는 보존해야 함
         system_msgs = [msg for msg in messages if msg["role"] == "system"]
         chat_msgs = [msg for msg in messages if msg["role"] != "system"]
 
-        # 최근 N개(예: 5개) 대화는 그대로 유지 (단기 기억)
         preserve_count = 5 
         if len(chat_msgs) <= preserve_count:
-            return messages # 압축할 만큼 대화가 쌓이지 않음
+            return messages
 
-        # 요약 대상(과거) vs 유지 대상(최신) 분리
         to_summarize_msgs = chat_msgs[:-preserve_count]
         recent_msgs = chat_msgs[-preserve_count:]
 
-        # 요약 대상 메시지들을 텍스트 블록으로 변환
         text_block = ""
         for msg in to_summarize_msgs:
             content = msg.get('content') or "" 
             text_block += f"{msg['role']}: {content}\n"
 
-        # LLM을 이용해 요약문 생성
         summary_text = self._summarize_old_conversations(text_block)
 
-        # 3. 새로운 메시지 구조 조립
-        # [System] + [System(요약본)] + [최신 대화 5개]
         new_messages = system_msgs + [
             {"role": "system", "content": f"[이전 대화 요약 내역]: {summary_text}"}
         ] + recent_msgs
@@ -109,12 +99,13 @@ class ChatMemoryManager:
         print(f"[Memory] 압축 완료. 토큰 변화: {current_tokens} -> {self.count_tokens(new_messages)}")
         return new_messages
 
-# 인스턴스 생성
 memory_manager = ChatMemoryManager(max_tokens=4000)
 
 # =================================================
-# 3. 카카오 검색 및 Tools 
+# 3. 기능 구현 (Tools Implementation)
 # =================================================
+
+# [Tool 1] 카카오 로컬 검색
 def search_kakao_places(query: str, category_group_code: str = ""):
     print(f"[Backend] 카카오 검색: {query}")
     headers = {"Authorization": f"KakaoAK {KAKAO_REST_API_KEY}"}
@@ -140,7 +131,44 @@ def search_kakao_places(query: str, category_group_code: str = ""):
         return json.dumps(simple_places, ensure_ascii=False)
     except Exception as e:
         return json.dumps({"error": str(e)})
-tools = [
+
+# [Tool 2] 주식 분석 (신규 추가 - 요청하신 로직 이식)
+def get_stock_analysis(ticker: str, start_date: str, end_date: str):
+    print(f"\n[Backend] 주식 데이터 분석: {ticker} ({start_date}~{end_date})")
+    try:
+        # pykrx를 이용한 데이터 조회
+        df = stock.get_market_ohlcv_by_date(
+            fromdate=start_date, todate=end_date, ticker=ticker, adjusted=True
+        )
+        if df.empty:
+            return json.dumps({"error": "해당 기간의 데이터가 없습니다."})
+
+        # 수익률 및 MDD 계산 로직
+        df["일간수익률"] = df["종가"].pct_change()
+        df["누적수익률"] = (1 + df["일간수익률"]).cumprod() - 1
+        cum = (1 + df["일간수익률"].fillna(0)).cumprod()
+        peak = cum.cummax()
+        mdd = (cum / peak).cummin() - 1
+
+        result = {
+            "ticker": ticker,
+            "period": f"{start_date} ~ {end_date}",
+            "start_price": int(df.iloc[0]["종가"]),
+            "end_price": int(df.iloc[-1]["종가"]),
+            "total_return_pct": round(df["누적수익률"].iloc[-1] * 100, 2),
+            "mdd_pct": round(mdd.iloc[-1] * 100, 2),
+            "recent_trend": df.tail(3)["종가"].astype(int).tolist()
+        }
+        return json.dumps(result, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"error": f"분석 중 오류 발생: {str(e)}"})
+
+# =================================================
+# 4. Tool Definitions (JSON Schema)
+# =================================================
+
+# 카카오용 도구 정의
+local_tools = [
     {
         "type": "function",
         "function": {
@@ -164,14 +192,40 @@ tools = [
         }
     }
 ]
+
+
+# 주식용 도구 정의 (신규 추가)
+stock_tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_stock_analysis",
+            "description": "주식 종목 코드와 기간을 입력받아 주가 흐름, 수익률, MDD 등을 분석한 데이터를 반환합니다.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ticker": {"type": "string", "description": "종목 코드 6자리 (예: 005930). 사용자가 종목명만 말하면 AI가 코드를 추론해서 넣어야 함."},
+                    "start_date": {"type": "string", "description": "YYYYMMDD 형식의 시작일"},
+                    "end_date": {"type": "string", "description": "YYYYMMDD 형식의 종료일"}
+                },
+                "required": ["ticker", "start_date", "end_date"]
+            }
+        }
+    }
+]
+
 # =================================================
-# 4. Chat Generator & Endpoint
+# 5. 공용 Chat Generator (핵심 로직 통합)
 # =================================================
-def chat_generator(messages: List[Dict[str, Any]]):
-    # 1) 메모리 압축 수행 (Token 초과 시 LLM 요약 실행)
+def common_chat_generator(messages: List[Dict[str, Any]], tools: List[Dict], available_functions: Dict):
+    """
+    모든 챗봇 엔드포인트가 공유하는 핵심 제너레이터입니다.
+    사용할 tools와 함수 목록을 인자로 받아 유연하게 동작합니다.
+    """
+    # 1) 메모리 압축
     optimized_messages = memory_manager.optimize_history(messages)
 
-    # 2) 1차 호출 (Tool 확인)
+    # 2) 1차 호출
     response = openai.chat.completions.create(
         model="gpt-4o-mini",
         messages=optimized_messages,
@@ -182,24 +236,39 @@ def chat_generator(messages: List[Dict[str, Any]]):
     response_msg = response.choices[0].message
     tool_calls = response_msg.tool_calls
 
+    # 3) Tool 실행
     if tool_calls:
         optimized_messages.append(response_msg)
-        available_functions = {"search_kakao_places": search_kakao_places}
         
         for tool_call in tool_calls:
             function_name = tool_call.function.name
-            function_args = json.loads(tool_call.function.arguments)
-            tool_result = available_functions[function_name](
-                query=function_args.get("query"),
-                category_group_code=function_args.get("category_group_code", "")
-            )
-            optimized_messages.append({
-                "tool_call_id": tool_call.id,
-                "role": "tool",
-                "name": function_name,
-                "content": tool_result,
-            })
+            
+            # 보안을 위해 available_functions에 있는 함수만 실행
+            if function_name in available_functions:
+                function_to_call = available_functions[function_name]
+                function_args = json.loads(tool_call.function.arguments)
+                
+                # 동적 인자 전달
+                if function_name == "search_kakao_places":
+                    tool_result = function_to_call(
+                        query=function_args.get("query"),
+                        category_group_code=function_args.get("category_group_code", "")
+                    )
+                elif function_name == "get_stock_analysis":
+                    tool_result = function_to_call(
+                        ticker=function_args.get("ticker"),
+                        start_date=function_args.get("start_date"),
+                        end_date=function_args.get("end_date")
+                    )
+                
+                optimized_messages.append({
+                    "tool_call_id": tool_call.id,
+                    "role": "tool",
+                    "name": function_name,
+                    "content": tool_result,
+                })
 
+    # 4) 최종 답변 스트리밍
     stream = openai.chat.completions.create(
         model="gpt-4o-mini",
         messages=optimized_messages,
@@ -210,6 +279,24 @@ def chat_generator(messages: List[Dict[str, Any]]):
         if chunk.choices[0].delta.content:
             yield chunk.choices[0].delta.content
 
-@app.post("/kakaoLocalchat")
-async def chat_endpoint(request: ChatRequest):
-    return StreamingResponse(chat_generator(request.messages), media_type="text/plain")
+# =================================================
+# 6. Endpoints (분리)
+# =================================================
+
+# [Endpoint 1] 카카오 로컬 검색 (기존 유지)
+@app.post("/chat/kakaoLocalchat")
+async def chat_endpoint_local(request: ChatRequest):
+    funcs = {"search_kakao_places": search_kakao_places}
+    return StreamingResponse(
+        common_chat_generator(request.messages, local_tools, funcs), 
+        media_type="text/plain"
+    )
+
+# [Endpoint 2] KRX 주식 분석 (신규 추가)
+@app.post("/chat/krxstockChat")
+async def chat_endpoint_stock(request: ChatRequest):
+    funcs = {"get_stock_analysis": get_stock_analysis}
+    return StreamingResponse(
+        common_chat_generator(request.messages, stock_tools, funcs), 
+        media_type="text/plain"
+    )

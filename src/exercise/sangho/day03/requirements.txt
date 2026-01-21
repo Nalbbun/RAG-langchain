@@ -6,3 +6,6 @@ tiktoken
 python-dotenv
 requests
 pydantic
+pykrx
+yfinance
+pandas
