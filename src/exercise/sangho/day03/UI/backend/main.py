@@ -2,17 +2,24 @@
 
 import os
 import json
+import shutil
 import openai
 import tiktoken
 import requests
 import pandas as pd
 from pykrx import stock 
-import yfinance as yf
+# import yfinance as yf 
 from typing import List, Dict, Any, Optional
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File, Form
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from fastapi.responses import StreamingResponse
+
+# [LangChain & FAISS 관련 임포트 추가]
+from langchain_openai import OpenAIEmbeddings
+from langchain_community.document_loaders import PyPDFLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_community.vectorstores import FAISS
 
 # =================================================
 # 1. 환경 설정 
@@ -30,6 +37,14 @@ app = FastAPI()
 class ChatRequest(BaseModel):
     messages: List[Dict[str, Any]]
 
+# [RAG 전역 설정]
+DB_PATH = "faiss-index-store"
+TEMP_UPLOAD_DIR = "temp_files"
+os.makedirs(TEMP_UPLOAD_DIR, exist_ok=True)
+
+embedding_model = OpenAIEmbeddings(model="text-embedding-3-small")
+global_vectorstore = None
+  
 # =================================================
 # 2. 메모리 매니저 
 # =================================================
@@ -161,7 +176,75 @@ def get_stock_analysis(ticker: str, start_date: str, end_date: str):
         }
         return json.dumps(result, ensure_ascii=False)
     except Exception as e:
-        return json.dumps({"error": f"분석 중 오류 발생: {str(e)}"})
+        return json.dumps({"error": f"분석 중 오류 발생: {str(e)}"}) 
+
+# -------------------------------------------------
+#  RAG / PDF 지식베이스 관리 로직
+# -------------------------------------------------
+def load_vectorstore():
+    """앱 시작 시 또는 필요 시 벡터 DB 로드"""
+    global global_vectorstore
+    if os.path.exists(DB_PATH):
+        try:
+            global_vectorstore = FAISS.load_local(
+                DB_PATH, embedding_model, allow_dangerous_deserialization=True
+            )
+            print(f"[System] 벡터 DB 로드 완료: {global_vectorstore.index.ntotal} 청크")
+        except Exception as e:
+            print(f"[Error] DB 로드 실패: {e}")
+            global_vectorstore = None
+    else:
+        global_vectorstore = None
+
+# 초기 로드 실행
+load_vectorstore()
+
+def get_registered_files_logic():
+    """현재 등록된 문서 목록 반환 (내부 로직)"""
+    if global_vectorstore is None:
+        return []
+    unique_sources = set()
+    try:
+        for doc in global_vectorstore.docstore._dict.values():
+            if "source" in doc.metadata:
+                unique_sources.add(doc.metadata["source"])
+    except Exception:
+        pass
+    return list(unique_sources)
+
+# [Tool 3] 지식베이스 검색 (AI가 사용할 함수)
+def search_knowledge_base(query: str):
+    """
+    사용자의 질문과 관련된 내용을 PDF 지식베이스에서 검색합니다.
+    """
+    global global_vectorstore
+    if global_vectorstore is None:
+        print("[System] 메모리에 DB가 없어 재로드를 시도합니다.")
+        if os.path.exists(DB_PATH):
+            global_vectorstore = FAISS.load_local(
+                DB_PATH, embedding_model, allow_dangerous_deserialization=True
+            )
+        else:
+            return json.dumps({"result": "저장된 지식베이스가 없습니다."})
+    
+    print(f"[Backend] RAG 검색 수행: {query}")
+    try:
+        # 유사도 검색 (상위 4개 청크)
+        docs = global_vectorstore.similarity_search(query, k=4)
+        
+        results = []
+        for doc in docs:
+            results.append({
+                "source": doc.metadata.get("source", "unknown"),
+                "content": doc.page_content
+            })
+        
+        if not results:
+            return json.dumps({"result": "관련된 내용을 문서에서 찾을 수 없습니다."})
+            
+        return json.dumps(results, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"error": f"검색 중 오류 발생: {str(e)}"})
 
 # =================================================
 # 4. Tool Definitions (JSON Schema)
@@ -212,8 +295,27 @@ stock_tools = [
             }
         }
     }
-]
+] 
 
+rag_tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_knowledge_base",
+            "description": "업로드된 PDF 문서들의 내용 중에서 사용자의 질문과 관련된 정보를 검색합니다.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string", 
+                        "description": "문서에서 찾고자 하는 핵심 질문이나 키워드"
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    }
+]
 # =================================================
 # 5. 공용 Chat Generator (핵심 로직 통합)
 # =================================================
@@ -260,7 +362,11 @@ def common_chat_generator(messages: List[Dict[str, Any]], tools: List[Dict], ava
                         start_date=function_args.get("start_date"),
                         end_date=function_args.get("end_date")
                     )
-                
+                elif function_name == "search_knowledge_base": 
+                    tool_result = function_to_call(
+                        function_args.get("query")
+                    ) 
+                    
                 optimized_messages.append({
                     "tool_call_id": tool_call.id,
                     "role": "tool",
@@ -300,3 +406,94 @@ async def chat_endpoint_stock(request: ChatRequest):
         common_chat_generator(request.messages, stock_tools, funcs), 
         media_type="text/plain"
     )
+
+# -------------------------------------------------
+# RAG Chat & Management
+# -------------------------------------------------
+
+# 1. RAG 챗봇 엔드포인트
+@app.post("/chat/pdfRagChat")
+async def chat_endpoint_rag(request: ChatRequest):
+    funcs = {"search_knowledge_base": search_knowledge_base}
+    return StreamingResponse(
+        common_chat_generator(request.messages, rag_tools, funcs), 
+        media_type="text/plain"
+    )
+
+# 2. 파일 업로드 엔드포인트
+@app.post("/rag/upload")
+async def upload_pdf(files: List[UploadFile] = File(...)):
+    global global_vectorstore
+    
+    saved_files = []
+    messages = []
+    
+    current_files = get_registered_files_logic()
+
+    for file in files:
+        if file.filename in current_files:
+            messages.append(f"Skip (중복): {file.filename}")
+            continue
+            
+        # 임시 파일 저장
+        file_path = os.path.join(TEMP_UPLOAD_DIR, file.filename)
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+            
+        # PDF 로드 및 처리
+        try:
+            loader = PyPDFLoader(file_path)
+            docs = loader.load()
+            
+            # 이미지/빈 문서 체크
+            full_text = "".join([d.page_content for d in docs])
+            if len(full_text) < 50:
+                messages.append(f"Fail (이미지/빈파일): {file.filename}")
+                os.remove(file_path)
+                continue
+                
+            for doc in docs:
+                doc.metadata["source"] = file.filename
+                
+            text_splitter = RecursiveCharacterTextSplitter(chunk_size=2000, chunk_overlap=300)
+            splits = text_splitter.split_documents(docs)
+            splits = [s for s in splits if len(s.page_content.strip()) > 0]
+            
+            if not splits:
+                messages.append(f"Fail (청크 없음): {file.filename}")
+                continue
+
+            # 벡터 DB 추가
+            if global_vectorstore is None:
+                global_vectorstore = FAISS.from_documents(splits, embedding_model)
+            else:
+                global_vectorstore.add_documents(splits)
+                
+            messages.append(f"Success: {file.filename} ({len(splits)} chunks)")
+            
+        except Exception as e:
+            messages.append(f"Error ({file.filename}): {str(e)}")
+        finally:
+            # 임시 파일 삭제
+            if os.path.exists(file_path):
+                os.remove(file_path)
+
+    # 변경사항 저장
+    if global_vectorstore:
+        global_vectorstore.save_local(DB_PATH)
+        
+    return {"status": "completed", "details": messages}
+
+# 3. 파일 목록 조회
+@app.get("/rag/files")
+async def get_files():
+    return {"files": get_registered_files_logic()}
+
+# 4. DB 초기화
+@app.delete("/rag/db")
+async def clear_database():
+    global global_vectorstore
+    if os.path.exists(DB_PATH):
+        shutil.rmtree(DB_PATH)
+    global_vectorstore = None
+    return {"status": "cleared"}

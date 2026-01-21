@@ -1,5 +1,6 @@
 import streamlit as st
 import requests
+import pandas as pd
 
 # =================================================
 # 1. 설정 및 상수
@@ -19,7 +20,18 @@ MODES = {
         "endpoint": "/chat/krxstockChat",
         "system_prompt": "당신은 친절하고 전문적인 금융 데이터 분석가입니다. 분석 자료는 목차 형태로 보여주면서 부드럽게 설명해줘",
         "input_placeholder": "예: 삼성전자 현재가 얼마야?"
-    }
+    },
+# app.py 수정
+"pdf_rag": {
+    "name": "PDF 지식베이스 봇",
+    "endpoint": "/chat/pdfRagChat", 
+    "system_prompt": """
+    당신은 '문서 기반 AI'입니다. 
+    사용자의 모든 질문에 대해 반드시 'search_knowledge_base' 도구를 사용하여 문서 내용을 검색한 뒤 답변해야 합니다.
+    문서에 없는 내용은 절대 지어내지 말고 "문서에서 관련 내용을 찾을 수 없습니다"라고 말하세요.
+    """,
+    "input_placeholder": "예: 업로드한 문서의 핵심 내용 요약해줘"
+}
 }
 
 # =================================================
@@ -28,21 +40,73 @@ MODES = {
 st.sidebar.title("AI 서비스 선택")
 selected_mode_key = st.sidebar.radio(
     "사용할 챗봇을 선택하세요:",
-    options=["local", "stock"],
+    options=["local", "stock", "pdf_rag"],
     format_func=lambda x: MODES[x]["name"]
 )
 
 current_config = MODES[selected_mode_key]
 
+# [PDF 모드 전용 사이드바 UI]
+if selected_mode_key == "pdf_rag":
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("📂 문서 관리")
+    
+    # 1. 파일 업로드
+    uploaded_files = st.sidebar.file_uploader(
+        "PDF 파일 추가", type=["pdf"], accept_multiple_files=True
+    )
+    
+    if st.sidebar.button("업로드 실행"):
+        if uploaded_files:
+            files_payload = [
+                ("files", (f.name, f.getvalue(), "application/pdf")) 
+                for f in uploaded_files
+            ]
+            with st.spinner("문서 분석 및 저장 중..."):
+                try:
+                    res = requests.post(f"{BASE_URL}/rag/upload", files=files_payload)
+                    if res.status_code == 200:
+                        st.sidebar.success("업로드 완료!")
+                        st.sidebar.json(res.json().get("details"))
+                    else:
+                        st.sidebar.error(f"실패: {res.text}")
+                except Exception as e:
+                    st.sidebar.error(f"오류: {e}")
+        else:
+            st.sidebar.warning("파일을 선택해주세요.")
+
+    # 2. 현재 등록된 파일 목록 조회
+    st.sidebar.markdown("#### 등록된 문서")
+    if st.sidebar.button("목록 새로고침"):
+        try:
+            res = requests.get(f"{BASE_URL}/rag/files")
+            if res.status_code == 200:
+                file_list = res.json().get("files", [])
+                st.session_state["rag_file_list"] = file_list
+        except:
+            pass
+            
+    # 세션에 저장된 목록 표시
+    current_files = st.session_state.get("rag_file_list", [])
+    if current_files:
+        df = pd.DataFrame(current_files, columns=["파일명"])
+        st.sidebar.dataframe(df, hide_index=True)
+    else:
+        st.sidebar.caption("등록된 문서가 없습니다.")
+
+    # 3. DB 초기화
+    if st.sidebar.button("🗑️ 지식베이스 초기화", type="primary"):
+        if requests.delete(f"{BASE_URL}/rag/db").status_code == 200:
+            st.sidebar.success("초기화되었습니다.")
+            st.session_state["rag_file_list"] = []
+            st.rerun()
+            
 # =================================================
 # 3. 세션 상태 관리 (모드별 분리 저장)
 # =================================================
 # (1) 전체 대화 로그 저장소 초기화 (딕셔너리 구조)
 if "chat_logs" not in st.session_state:
-    st.session_state["chat_logs"] = {
-        "local": [],
-        "stock": []
-    }
+    st.session_state["chat_logs"] = {k: [] for k in MODES.keys()}
 
 # (2) 현재 선택된 모드의 대화 기록이 비어있다면, 시스템 프롬프트 주입
 if not st.session_state["chat_logs"][selected_mode_key]:

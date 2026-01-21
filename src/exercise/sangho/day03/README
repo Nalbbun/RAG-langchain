@@ -1,6 +1,6 @@
 터미널 두개 열어 실행 해야함함  
 requirements.txt backend 필수 파일
-# 프로젝트 루트 경로에서 backend
+# 프로젝트 루트 경로에서 backend FastAPI 활용
 uvicorn backend.main:app --reload --port 8000
 # 프로젝트 루트 경로에서 frontend
 streamlit run frontend/app.py
@@ -18,5 +18,6 @@ embeding machine 은 indexing = retrieval ..
  - reaction -> 물어보고 다음 질문 반복하면서 답변을 찾아 감 
  - 마지막 답변이 최종 답변 임
  
-* LCEL 
- -  
+ 
+*streamlit
+ pip install scikit-learn
