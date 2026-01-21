@@ -1,9 +1,10 @@
 터미널 두개 열어 실행 해야함함  
 requirements.txt backend 필수 파일
-# 프로젝트 루트 경로에서 backend FastAPI 활용
+pip install -r requirements.txt
+# 프로젝트 루트 경로에서 backend FastAPI 활용  
 uvicorn backend.main:app --reload --port 8000
-# 프로젝트 루트 경로에서 frontend
-streamlit run frontend/app.py
+# 프로젝트 루트 경로에서 frontend  
+python3 -m streamlit run frontend/app.py
 # 한번 실행하고 나서 소스 수정 해도 자동 적용 됨 서버 별도로 리스타트  안해도 됨
 ####################
 수업 진행

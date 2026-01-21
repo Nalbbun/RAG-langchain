@@ -244,9 +244,16 @@ def search_knowledge_base(query: str):
             return json.dumps({"result": "저장된 지식베이스가 없습니다."})
     
     print(f"[Backend] RAG 검색 수행: {query}")
-    try:
-        # 유사도 검색 (상위 4개 청크)
-        docs = global_vectorstore.similarity_search(query, k=4)
+
+    try: 
+        # 1. MMR 검색 사용: 다양성을 확보하여 여러 문서에서 내용을 긁어옵니다. 
+        # 3. fetch_k=30: 후보군을 30개 뽑은 뒤 그중에서 다양한 10개를 추립니다.
+        # k를 10으로 늘리고, MMR 알고리즘 적용
+        retriever = global_vectorstore.as_retriever(
+            search_type="mmr", 
+            search_kwargs={'k': 10, 'fetch_k': 30, 'lambda_mult': 0.6}
+        )
+        docs = retriever.invoke(query)
         
         results = []
         for doc in docs:
@@ -471,7 +478,7 @@ async def upload_pdf(files: List[UploadFile] = File(...)):
             for doc in docs:
                 doc.metadata["source"] = file.filename
                 
-            text_splitter = RecursiveCharacterTextSplitter(chunk_size=2000, chunk_overlap=300)
+            text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
             splits = text_splitter.split_documents(docs)
             splits = [s for s in splits if len(s.page_content.strip()) > 0]
             
