@@ -304,8 +304,8 @@ stock_tools = [
                 "type": "object",
                 "properties": {
                     "ticker": {"type": "string", "description": "종목 코드 6자리 (예: 005930). 사용자가 종목명만 말하면 AI가 코드를 추론해서 넣어야 함."},
-                    "start_date": {"type": "string", "description": "YYYYMMDD 형식 시작일. 오늘 날짜는 '{today_str}'입니다. 사용자가 날짜를 말하지 않으면 이 값을 넣으세요. "},
-                    "end_date": {"type": "string", "description": "YYYYMMDD 형식 종료일. 오늘 날짜는 '{today_str}'입니다. 사용자가 날짜를 말하지 않으면 이 값을 넣으세요."}
+                    "start_date": {"type": "string", "description": f"YYYYMMDD 형식 시작일. 오늘 날짜는 '{today_str}'입니다. 사용자가 날짜를 말하지 않으면 이 값을 넣으세요. "},
+                    "end_date": {"type": "string", "description": f"YYYYMMDD 형식 종료일. 오늘 날짜는 '{today_str}'입니다. 사용자가 날짜를 말하지 않으면 이 값을 넣으세요."}
                 },
                 "required": ["ticker"]
             }

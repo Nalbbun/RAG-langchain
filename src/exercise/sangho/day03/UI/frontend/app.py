@@ -3,12 +3,13 @@ import requests
 import pandas as pd
 import datetime
 
-
-# 현재 날짜 구하기
-# 1. 오늘 날짜를 구해서 문자열로 만듭니다.
-today_str = datetime.date.today().strftime("%Y년 %m월 %d일")
-day_of_week = datetime.date.today().strftime("%A")  
-
+ 
+# =================================================
+# 현재 날짜와 요일 구하기
+# =================================================
+now = datetime.datetime.now()
+today_str = now.strftime("%Y년 %m월 %d일")
+day_of_week = now.strftime("%A")  # 요일 (Monday, Tuesday...)
 # =================================================
 # 1. 설정 및 상수
 # =================================================
@@ -19,14 +20,14 @@ MODES = {
     "local": {
         "name": "카카오 로컬 가이드",
         "endpoint": "/chat/kakaoLocalchat",
-        "system_prompt": "오늘은 {today_str} {day_of_week}입니다.당신은 센스 있는 '로컬 핫플레이스 가이드'입니다. 사용자의 질문에 맞춰 카카오 검색 도구를 적극적으로 활용하세요. 검색 결과는 [상호명](링크) 형태로 깔끔하게 추천하고, 각 장소의 특징을 요약해서 목차 형태로 나열하고 부드러운 말투로 설명해주세요.",
+        "system_prompt": f"Current Date: {today_str} ({day_of_week}). 당신은 센스 있는 '로컬 핫플레이스 가이드'입니다. 사용자의 질문에 맞춰 카카오 검색 도구를 적극적으로 활용하세요. 검색 결과는 [상호명](링크) 형태로 깔끔하게 추천하고, 각 장소의 특징을 요약해서 목차 형태로 나열하고 부드러운 말투로 설명해주세요.",
         "input_placeholder": "예: 강남역 조용한 카페 찾아줘"
     },
     "stock": {
         "name": "KRX 주식 상담 봇",
         "endpoint": "/chat/krxstockChat",
         "system_prompt": f"""
-        오늘은 {today_str} {day_of_week}입니다.
+        Current Date: {today_str} ({day_of_week}). 
         당신은 금융 데이터 분석가입니다. 
         사용자가 날짜를 구체적으로 말하지 않으면 tool 호출 시 날짜 파라미터를 비워두세요.
         """,
@@ -36,7 +37,7 @@ MODES = {
 "pdf_rag": {
     "name": "PDF 지식베이스 봇",
     "endpoint": "/chat/pdfRagChat", 
-    "system_prompt": """ 오늘은 {today_str} {day_of_week}입니다.
+    "system_prompt": f""" f"Current Date: {today_str} ({day_of_week}). 
     당신은 '문서 기반 AI'입니다. 
     사용자의 모든 질문에 대해 반드시 'search_knowledge_base' 도구를 사용하여 문서 내용을 검색한 뒤 답변해야 합니다.
     문서에 없는 내용은 절대 지어내지 말고 "문서에서 관련 내용을 찾을 수 없습니다"라고 말하세요.
@@ -171,6 +172,4 @@ if prompt := st.chat_input(current_config["input_placeholder"]):
     
     # 3. 봇 응답 저장 (현재 모드 리스트에 append)
     current_messages.append({"role": "assistant", "content": full_response})
-    
-    # (참고) current_messages는 리스트 객체를 참조하므로, 
-    # st.session_state["chat_logs"][selected_mode_key] 에도 자동 반영됨.
+     
