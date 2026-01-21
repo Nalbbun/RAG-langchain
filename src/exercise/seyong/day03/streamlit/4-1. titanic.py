@@ -4,7 +4,8 @@ import numpy as np
 from sklearn.datasets import load_iris
 import seaborn as sns
 import matplotlib.pyplot as plt
-
+#pip install plotly
+#python3 -m streamlit run "4-1. titanic.py" 
 st.title('Titanic dataset 분석')
 
 df = sns.load_dataset('titanic')
