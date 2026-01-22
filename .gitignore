@@ -70,3 +70,4 @@ Pipfile*
 
 /faiss*/
 /sqlite*/
+/chroma*/
