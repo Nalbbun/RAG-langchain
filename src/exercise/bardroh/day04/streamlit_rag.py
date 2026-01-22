@@ -7,9 +7,9 @@ from dotenv import load_dotenv
 load_dotenv("/home/ubuntu/work/edu-src-all/.env")
 openai.api_key = os.getenv("OPENAI_API_KEY")
 
-from langchain.embeddings import HuggingFaceEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import OpenAIEmbeddings
-from langchain.vectorstores import FAISS
+from langchain_community.vectorstores import FAISS
 
 @st.cache_resource
 def get_db():
