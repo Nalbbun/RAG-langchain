@@ -1,12 +1,5 @@
 from dotenv import load_dotenv
-
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_community.chat_models import ChatOpenAI
-from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables import RunnableParallel, RunnablePassthrough
-
-
-from llama_index.core import VectorStoreIndex, SimpleDirectoryReader
+from llama_index.core import VectorStoreIndex, SimpleDirectoryReader, Document
 from llama_index.core import (
     VectorStoreIndex,
     SimpleDirectoryReader,
@@ -55,7 +48,6 @@ class RAG:
         print(history)
         # vdb 로드
         retriever = self.vectorstore.as_query_engine()
-
         
         question = history[-1]['content']
         if isinstance(question, list):
@@ -65,9 +57,13 @@ class RAG:
         return  retriever.query(question)
         
 
-    # def save_file(self, file_name:str):
-    #     path = os.path.join(BASE_DIR, file_name)
+    def add_documents(self, file):
+        path = os.path.join(CURRENT_DIR , "data", file.name)
+        # 파일 저장
+        with open(path, "wb") as f:
+            f.write(file.getbuffer())
+        documents = SimpleDirectoryReader(self.file_path).load_data()
+        index = VectorStoreIndex.from_documents(documents)
   
-    #     self.vectorstore.add_documents(path)
-        
+        self.vectorstore = index
 
