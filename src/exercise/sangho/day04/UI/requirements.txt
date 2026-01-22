@@ -1,0 +1,11 @@
+streamlit
+fastapi
+uvicorn
+openai
+tiktoken
+python-dotenv
+requests
+pydantic
+pykrx
+yfinance
+pandas

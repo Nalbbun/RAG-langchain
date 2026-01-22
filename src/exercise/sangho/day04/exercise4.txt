@@ -11,4 +11,17 @@
 트러플 풍기 피자도 도우는 바삭하고 치즈는 부드럽고 고소해서 너무 맛있게 먹었어요. 맛없는 음식이 하나도 없었던 뚜에이오 🥹🫰 평일런치세트 뮤조건 드세요!!! 후회없습니다.
 
 
-실습 #1: RAGAS의 기본 metric 외 Hallucination Severity(환각 심각도), Conciseness (응답 간결성), Contradiction Detection (응답 모순 탐지)의 metric을 추가하여 RAG pipeline을 평가하는 어플리케이션을 작성하시오. Hallucination Severity는 Faithfulness를 사용하지 않고 계산하시오.
+실습 #1: RAGAS의 기본 metric 외 
+    Hallucination Severity(환각 심각도), Conciseness (응답 간결성), Contradiction Detection (응답 모순 탐지)의 metric을 추가하여 RAG pipeline을 평가하는 어플리케이션을 작성하시오. 
+    Hallucination Severity는 Faithfulness를 사용하지 않고 계산하시오.
+
+
+
+실습 #1. llama_index와 Streamlit을 사용하여 인덱스된 파일에 대해서 답변하는 어플리케이션을 작성하시오.
+실습 #2. llama_index와 Streamlit을 사용하여 인덱스된 파일에 대해서 답변하는 어플리케이션을 멀티턴으로 바꾸시오.
+실습 #3. llama_index와 Streamlit을 사용하여 파일을 업로드하고 업로드한 파일 전체에 대해서 설명하는 어플리케이션을 작성하시오.
+
+실습 #4. 실습 #3의 어플리케이션에서 파일을 리스트업하고 삭제할 수 있는 인터페이스를 작성하시오.
+실습 #5. 실습 #4의 어플리케이션을 파일 추가/삭제시 현재의 인덱스에 추가/삭제하는 방식으로 변경하시오.
+
+
