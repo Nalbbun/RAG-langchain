@@ -67,3 +67,6 @@ temp/
 *.tmp
 
 Pipfile*
+
+/faiss*/
+/sqlite*/
